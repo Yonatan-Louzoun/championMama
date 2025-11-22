@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Homemaker Pro</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="ניהול בית">
+    
+    <meta name="theme-color" content="#fff0f3">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <link rel="apple-touch-icon" href="icon.png"> 
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="app-container">
+        <header>
+            <div class="status-bar-spacer"></div> <div class="header-top">
+                <div class="greeting">
+                    <h1 id="greeting-text">טוען...</h1>
+                    <span id="current-date">...</span>
+                </div>
+                <button id="calendar-btn" class="icon-btn" aria-label="לוח שנה"><i class="far fa-calendar-alt"></i></button>
+            </div>
+            
+            <div class="progress-card">
+                <div class="progress-text">
+                    <span>ההספק היומי</span>
+                    <strong id="progress-percentage">0%</strong>
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="progress-bar"></div>
+                </div>
+                <p id="motivation-text">יום חדש!</p>
+            </div>
+        </header>
+
+        <main>
+            <div class="list-header">
+                <h3>משימות להיום</h3>
+                <button id="add-task-btn" class="add-btn"><i class="fas fa-plus"></i> הוספה</button>
+            </div>
+
+            <div id="empty-state" class="empty-state" style="display: none;">
+                <div class="empty-icon"><i class="fas fa-check-circle"></i></div>
+                <p>הבית נקי ומסודר! איזה כיף.</p>
+            </div>
+
+            <ul id="task-list" class="task-list">
+                </ul>
+        </main>
+
+        <div id="calendar-modal" class="modal">
+            <div class="modal-content bottom-sheet">
+                <div class="modal-header">
+                    <h3>לוח חודשי</h3>
+                    <span class="close-btn">&times;</span>
+                </div>
+                <div class="calendar-controls">
+                    <button id="prev-month"><i class="fas fa-chevron-right"></i></button>
+                    <h4 id="calendar-month-year"></h4>
+                    <button id="next-month"><i class="fas fa-chevron-left"></i></button>
+                </div>
+                <div class="calendar-grid" id="calendar-grid"></div>
+                <button id="jump-today-btn" class="secondary-btn">חזרה להיום</button>
+            </div>
+        </div>
+
+        <div id="add-task-modal" class="modal">
+            <div class="modal-content bottom-sheet">
+                <div class="modal-header">
+                    <h3>משימה חדשה</h3>
+                    <span class="close-btn" id="close-add-modal">&times;</span>
+                </div>
+                <div class="input-group">
+                    <label>מה צריך לעשות?</label>
+                    <input type="text" id="new-task-input" placeholder="לדוגמא: לקפל כביסה...">
+                </div>
+                <div class="input-group">
+                    <label>קטגוריה</label>
+                    <select id="new-task-category">
+                        <option value="cleaning">🧹 ניקיון</option>
+                        <option value="food">🍳 בישול</option>
+                        <option value="kids">🧸 ילדים</option>
+                        <option value="selfcare">☕ זמן לעצמי</option>
+                        <option value="errands">📝 סידורים</option>
+                    </select>
+                </div>
+                <button id="save-task-btn" class="primary-btn">שמור משימה</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
