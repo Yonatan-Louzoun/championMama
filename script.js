@@ -1,208 +1,296 @@
 document.addEventListener('DOMContentLoaded', () => {
     
-    // --- תבניות קבועות ---
-    const weeklyTemplate = {
-        '0': [ { text: 'ארגון הבית אחרי שבת', cat: 'cleaning' }, { text: 'רשימת קניות', cat: 'food' }, { text: 'כביסה: מצעים', cat: 'cleaning' } ],
-        '1': [ { text: 'קניות בסופר', cat: 'errands' }, { text: 'ניקיון מטבח', cat: 'cleaning' }, { text: 'קיפול כביסה', cat: 'cleaning' } ],
-        '2': [ { text: 'שטיפת רצפות', cat: 'cleaning' }, { text: 'ניקוי שירותים', cat: 'cleaning' }, { text: 'מנוחה', cat: 'selfcare' } ],
-        '3': [ { text: 'סידור מקרר', cat: 'food' }, { text: 'חשבונות וניירת', cat: 'errands' }, { text: 'כביסה: צבעוני', cat: 'cleaning' } ],
-        '4': [ { text: 'הכנות לשבת (קילופים)', cat: 'food' }, { text: 'סידור חדר ילדים', cat: 'kids' }, { text: 'השלמות קניות', cat: 'errands' } ],
-        '5': [ { text: 'בישולים לשבת', cat: 'food' }, { text: 'שטיפה אחרונה', cat: 'cleaning' }, { text: 'מקלחת טובה', cat: 'selfcare' } ],
-        '6': [ { text: 'מנוחה!', cat: 'selfcare' }, { text: 'זמן משפחה', cat: 'kids' } ]
-    };
-
-    const categoryIcons = { 'cleaning': '🧹', 'food': '🍳', 'kids': '🧸', 'selfcare': '☕', 'errands': '📝' };
-
-    // --- משתנים ---
-    let currentDateView = new Date();
-    let selectedDate = new Date();
-
-    // --- DOM ---
-    const taskListEl = document.getElementById('task-list');
-    const progressBar = document.getElementById('progress-bar');
-    const progressText = document.getElementById('progress-percentage');
-    const motivationText = document.getElementById('motivation-text');
-    const greetingText = document.getElementById('greeting-text');
-    const dateText = document.getElementById('current-date');
+    // --- מפתחות הגדרות ---
+    // שינוי ל-V3 כדי למנוע התנגשויות קודמות
+    const STORAGE_PREFIX = 'home_app_v3_'; 
     
-    // מודאלים
-    const calendarModal = document.getElementById('calendar-modal');
-    const addTaskModal = document.getElementById('add-task-modal');
+    // ימים בשבוע (0=ראשון, ... 3=רביעי, 4=חמישי, 5=שישי)
+    const WEDNESDAY = 3;
+    const THURSDAY = 4;
+    const FRIDAY = 5;
+    const BI_WEEKLY_DAY = 2; // יום שלישי נשאר למצעים (אם תרצו)
 
-    // --- Storage ---
-    const getDateKey = (date) => date.toLocaleDateString('en-CA');
-
-    const getTasksForDate = (date) => {
-        const key = getDateKey(date);
-        const storedData = localStorage.getItem(key);
-        if (storedData) return JSON.parse(storedData);
-
-        const dayOfWeek = date.getDay().toString();
-        const templateTasks = weeklyTemplate[dayOfWeek] || [];
-        return templateTasks.map(t => ({
-            id: Date.now() + Math.random(),
-            text: t.text,
-            category: t.cat,
-            completed: false
-        }));
+    const catLabels = { 
+        'cleaning': 'ניקיון', 
+        'food': 'בישול', 
+        'kids': 'ילדים', 
+        'selfcare': 'לעצמי', 
+        'errands': 'סידורים' 
     };
 
-    const saveTasksForDate = (date, tasks) => {
-        localStorage.setItem(getDateKey(date), JSON.stringify(tasks));
-        updateUI();
+    // --- הגדרת משימות אוטומטיות ---
+    
+    // 1. משימות יומיות קבועות (כל יום)
+    // הערה: הסרתי את הכנת הבית לשטיפה מכאן כי היא עברה לשישי
+    const dailyTasksTemplate = [
+        // חדוה
+        { text: 'שטיפת כלים', cat: 'cleaning', owner: 'chedva' },
+        { text: 'סידור חפצים בבית', cat: 'cleaning', owner: 'chedva' },
+        { text: 'כביסה (הכנסה/תלייה/קיפול)', cat: 'cleaning', owner: 'chedva' },
+        { text: 'סידור חדר הלל ישראל', cat: 'kids', owner: 'chedva' },
+        { text: 'הכנת ארוחת ערב', cat: 'food', owner: 'chedva' },
+        // יונתן
+        { text: 'החזרת כלים למקום', cat: 'cleaning', owner: 'yonatan' },
+        { text: 'החזרת בגדים למקום', cat: 'cleaning', owner: 'yonatan' },
+        { text: 'סידור חפצים במקלחת', cat: 'cleaning', owner: 'yonatan' },
+        { text: 'סידור וניקוי מכונת קפה', cat: 'food', owner: 'yonatan' },
+        { text: 'זריקת זבל', cat: 'errands', owner: 'yonatan' },
+        { text: 'סידור ספרים', cat: 'cleaning', owner: 'yonatan' }
+    ];
+
+    // משימות דו-שבועיות (שבועות זוגיים ביום שלישי)
+    const biWeeklyTasksTemplate = [
+        { text: 'החלפת מצעים', cat: 'cleaning', owner: 'chedva' }
+    ];
+
+    // --- State ---
+    let state = {
+        viewDate: new Date(),
+        calDate: new Date()
     };
 
-    // --- UI Functions ---
-    const updateHeader = () => {
-        const options = { weekday: 'long', day: 'numeric', month: 'long' };
-        dateText.textContent = selectedDate.toLocaleDateString('he-IL', options);
+    // --- Helpers ---
+    const getWeekNumber = (d) => {
+        d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    };
 
-        if (isToday(selectedDate)) {
-            const hour = new Date().getHours();
-            let greeting = "היי!";
-            if (hour < 12) greeting = "בוקר טוב! ☀️";
-            else if (hour < 18) greeting = "צהריים טובים! 🌸";
-            else greeting = "ערב רגוע 🌙";
-            greetingText.textContent = greeting;
+    const getKey = (date) => `${STORAGE_PREFIX}${date.getFullYear()}-${date.getMonth()+1}-${date.getDate()}`;
+
+    // --- Core Logic ---
+    const getTasks = (date) => {
+        const key = getKey(date);
+        const saved = localStorage.getItem(key);
+        
+        if (saved) {
+            try { return JSON.parse(saved); } catch(e) { console.error(e); return []; }
+        }
+
+        // יצירה אוטומטית
+        let generatedTasks = [];
+
+        // 1. הוספת יומיות
+        dailyTasksTemplate.forEach(t => generatedTasks.push({ ...t, id: Math.random(), done: false }));
+
+        const day = date.getDay();
+
+        // 2. יום רביעי: יונתן - קניות
+        if (day === WEDNESDAY) {
+            generatedTasks.push({ text: 'קניית מצרכים לשבת', cat: 'errands', owner: 'yonatan', id: Math.random(), done: false });
+        }
+
+        // 3. יום חמישי: חדוה - בישולים
+        if (day === THURSDAY) {
+            generatedTasks.push({ text: 'בישולים לכבוד שבת קודש', cat: 'food', owner: 'chedva', id: Math.random(), done: false });
+        }
+
+        // 4. יום שישי: ניקיון יסודי ובישולים
+        if (day === FRIDAY) {
+            generatedTasks.push({ text: 'הכנת הבית לשטיפה', cat: 'cleaning', owner: 'yonatan', id: Math.random(), done: false });
+            generatedTasks.push({ text: 'שטיפת הבית', cat: 'cleaning', owner: 'chedva', id: Math.random(), done: false });
+            generatedTasks.push({ text: 'בישולים לכבוד שבת קודש', cat: 'food', owner: 'chedva', id: Math.random(), done: false });
+        }
+
+        // 5. מצעים דו-שבועי (יום שלישי)
+        if (day === BI_WEEKLY_DAY) {
+            if (getWeekNumber(date) % 2 === 0) {
+                biWeeklyTasksTemplate.forEach(t => generatedTasks.push({ ...t, id: Math.random(), done: false }));
+            }
+        }
+
+        return generatedTasks;
+    };
+
+    const saveTasks = (date, tasks) => {
+        localStorage.setItem(getKey(date), JSON.stringify(tasks));
+        render();
+    };
+
+    const isToday = (d) => {
+        const now = new Date();
+        return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    };
+
+    // --- Render ---
+    const render = () => {
+        const tasks = getTasks(state.viewDate);
+        
+        // כותרת תאריך
+        const dateOptions = { weekday: 'long', day: 'numeric', month: 'long' };
+        document.getElementById('date-display').innerText = state.viewDate.toLocaleDateString('he-IL', dateOptions);
+        
+        // ברכה
+        let greeting = "היומן שלכם";
+        if (isToday(state.viewDate)) {
+            const h = new Date().getHours();
+            greeting = h < 12 ? "בוקר טוב! ☀️" : (h < 18 ? "המשך יום נעים 🌸" : "ערב רגוע 🌙");
+        }
+        document.getElementById('greeting').innerText = greeting;
+
+        // רשימה
+        const listEl = document.getElementById('task-list');
+        listEl.innerHTML = '';
+        
+        let doneCount = 0;
+        
+        if (tasks.length === 0) {
+            document.getElementById('empty-state').style.display = 'block';
         } else {
-            greetingText.textContent = "תכנון עתידי 📅";
-        }
-    };
-
-    const renderTasks = () => {
-        const tasks = getTasksForDate(selectedDate);
-        taskListEl.innerHTML = '';
-        
-        const emptyState = document.getElementById('empty-state');
-        if (tasks.length === 0) emptyState.style.display = 'block';
-        else emptyState.style.display = 'none';
-
-        let completedCount = 0;
-        tasks.forEach(task => {
-            if (task.completed) completedCount++;
+            document.getElementById('empty-state').style.display = 'none';
             
-            const li = document.createElement('li');
-            li.className = `task-item ${task.completed ? 'completed' : ''}`;
-            li.innerHTML = `
-                <div class="custom-checkbox">${task.completed ? '<i class="fas fa-check"></i>' : ''}</div>
-                <div class="task-info">
-                    <span class="task-text">${task.text}</span>
-                    <span class="category-tag">${categoryIcons[task.category] || '📌'}</span>
-                </div>
-                <button class="delete-task"><i class="fas fa-trash"></i></button>
-            `;
-
-            li.addEventListener('click', (e) => {
-                if (e.target.closest('.delete-task')) return;
-                task.completed = !task.completed;
-                saveTasksForDate(selectedDate, tasks);
-            });
-
-            li.querySelector('.delete-task').addEventListener('click', (e) => {
-                e.stopPropagation();
-                if(confirm('למחוק את המשימה?')) {
-                    const newTasks = tasks.filter(t => t.id !== task.id);
-                    saveTasksForDate(selectedDate, newTasks);
+            tasks.forEach(task => {
+                if (task.done) doneCount++;
+                
+                const li = document.createElement('li');
+                li.className = `task-item ${task.done ? 'done' : ''}`;
+                
+                let color = '#ccc';
+                let ownerLabel = '';
+                
+                if (task.owner === 'chedva') {
+                    color = 'var(--primary)';
+                    ownerLabel = 'חדוה';
+                } else if (task.owner === 'yonatan') {
+                    color = 'var(--secondary)';
+                    ownerLabel = 'יונתן';
                 }
+
+                const displayText = task.text || task.t || 'משימה';
+                const displayCat = catLabels[task.cat] || catLabels[task.c] || 'כללי';
+
+                li.innerHTML = `
+                    <div class="checkbox" style="${task.done ? '' : 'border-color:'+color+'; color:'+color}">
+                        ${task.done ? '<svg class="icon-sm" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>' : ''}
+                    </div>
+                    <div class="task-content" style="margin-right:12px;">
+                        <span class="task-text"><small style="color:${color}; font-weight:bold">● ${ownerLabel}</small> ${displayText}</span>
+                        <span class="task-cat">${displayCat}</span>
+                    </div>
+                    <button class="btn-delete"><svg class="icon-sm" viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+                `;
+                
+                li.addEventListener('click', (e) => {
+                    if (e.target.closest('.btn-delete')) return;
+                    task.done = !task.done;
+                    saveTasks(state.viewDate, tasks);
+                });
+
+                li.querySelector('.btn-delete').addEventListener('click', () => {
+                    if (confirm('למחוק?')) {
+                        const newTasks = tasks.filter(t => t.id !== task.id);
+                        saveTasks(state.viewDate, newTasks);
+                    }
+                });
+
+                listEl.appendChild(li);
             });
-            
-            taskListEl.appendChild(li);
-        });
-
-        const percent = tasks.length === 0 ? 0 : Math.round((completedCount / tasks.length) * 100);
-        progressBar.style.width = `${percent}%`;
-        progressText.textContent = `${percent}%`;
-        
-        if (percent === 0) motivationText.textContent = "היום מתחיל עכשיו!";
-        else if (percent < 100) motivationText.textContent = "כל הכבוד, המשיכי כך!";
-        else motivationText.textContent = "הכל הושלם! את אלופה 👑";
-    };
-
-    const updateUI = () => { updateHeader(); renderTasks(); };
-    const isToday = (d) => d.toDateString() === new Date().toDateString();
-
-    // --- Modals Handling ---
-    const openModal = (modal) => { modal.classList.add('show'); };
-    const closeModal = (modal) => { modal.classList.remove('show'); };
-
-    document.getElementById('add-task-btn').onclick = () => openModal(addTaskModal);
-    document.getElementById('close-add-modal').onclick = () => closeModal(addTaskModal);
-    
-    document.getElementById('save-task-btn').onclick = () => {
-        const input = document.getElementById('new-task-input');
-        const category = document.getElementById('new-task-category').value;
-        if (input.value.trim()) {
-            const tasks = getTasksForDate(selectedDate);
-            tasks.push({ id: Date.now(), text: input.value, category, completed: false });
-            saveTasksForDate(selectedDate, tasks);
-            input.value = '';
-            closeModal(addTaskModal);
         }
+
+        // פרוגרס בר
+        const percent = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+        document.getElementById('progress-bar').style.width = `${percent}%`;
+        document.getElementById('percent-text').innerText = `${percent}%`;
+        
+        const msgs = ["קדימה לעבודה!", "יופי של קצב!", "עברתם את החצי!", "אלופים! סיימתם הכל 🏆"];
+        const msgIndex = percent === 0 ? 0 : Math.floor((percent - 1) / 33) + 1;
+        document.getElementById('motivation').innerText = tasks.length === 0 ? "אין משימות" : msgs[Math.min(msgIndex, 3)];
     };
 
-    // --- Calendar Logic ---
-    document.getElementById('calendar-btn').onclick = () => {
-        openModal(calendarModal);
-        renderCalendar(currentDateView);
-    };
-    
-    document.querySelector('#calendar-modal .close-btn').onclick = () => closeModal(calendarModal);
-    
-    // סגירה בלחיצה מחוץ למודאל
-    window.onclick = (e) => {
-        if (e.target.classList.contains('modal')) closeModal(e.target);
-    };
-
-    document.getElementById('jump-today-btn').onclick = () => {
-        selectedDate = new Date();
-        currentDateView = new Date();
-        closeModal(calendarModal);
-        updateUI();
-    };
-
-    document.getElementById('prev-month').onclick = () => {
-        currentDateView.setMonth(currentDateView.getMonth() - 1);
-        renderCalendar(currentDateView);
-    };
-    document.getElementById('next-month').onclick = () => {
-        currentDateView.setMonth(currentDateView.getMonth() + 1);
-        renderCalendar(currentDateView);
-    };
-
-    const renderCalendar = (date) => {
-        const year = date.getFullYear();
-        const month = date.getMonth();
-        document.getElementById('calendar-month-year').textContent = 
-            date.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
-
+    // --- לוח שנה ---
+    const renderCalendar = () => {
+        const year = state.calDate.getFullYear();
+        const month = state.calDate.getMonth();
+        document.getElementById('cal-month-year').innerText = state.calDate.toLocaleDateString('he-IL', {month:'long', year:'numeric'});
+        
         const grid = document.getElementById('calendar-grid');
         grid.innerHTML = '';
-        ['א','ב','ג','ד','ה','ו','ש'].forEach(d => {
-            const h = document.createElement('div');
-            h.style.fontWeight = 'bold'; h.innerText = d; grid.appendChild(h);
+        
+        const headers = ['א','ב','ג','ד','ה','ו','ש'];
+        headers.forEach(h => {
+            const el = document.createElement('div'); el.className = 'day-name'; el.innerText = h; grid.appendChild(el);
         });
-
+        
         const firstDay = new Date(year, month, 1).getDay();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-        for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
-
-        for (let i = 1; i <= daysInMonth; i++) {
-            const dDate = new Date(year, month, i);
-            const cell = document.createElement('div');
-            cell.className = 'cal-day';
-            cell.innerText = i;
-            if (isToday(dDate)) cell.classList.add('today');
-            if (getDateKey(dDate) === getDateKey(selectedDate)) cell.classList.add('selected');
+        
+        for(let i=0; i<firstDay; i++) grid.appendChild(document.createElement('div'));
+        
+        for(let i=1; i<=daysInMonth; i++) {
+            const d = new Date(year, month, i);
+            const el = document.createElement('div'); el.className = 'day-cell'; el.innerText = i;
             
-            cell.onclick = () => {
-                selectedDate = dDate;
-                closeModal(calendarModal);
-                updateUI();
+            if (getKey(d) === getKey(state.viewDate)) el.classList.add('selected');
+            if (isToday(d)) el.classList.add('today');
+            if (localStorage.getItem(getKey(d))) el.classList.add('has-tasks');
+            
+            el.onclick = () => {
+                state.viewDate = d;
+                toggleModal('modal-calendar', false);
+                render();
             };
-            grid.appendChild(cell);
+            grid.appendChild(el);
         }
     };
 
-    updateUI();
+    // --- ניהול מודאלים ---
+    const toggleModal = (id, show) => {
+        const el = document.getElementById(id);
+        if (show) {
+            el.style.display = 'flex'; setTimeout(() => el.classList.add('show'), 10);
+            if(id === 'modal-calendar') renderCalendar();
+            if(id === 'modal-add') document.getElementById('input-task').focus();
+        } else {
+            el.classList.remove('show'); setTimeout(() => el.style.display = 'none', 300);
+        }
+    };
+
+    // --- אירועים וכפתורים ---
+    document.getElementById('btn-calendar').onclick = () => toggleModal('modal-calendar', true);
+    document.getElementById('close-calendar').onclick = () => toggleModal('modal-calendar', false);
+    document.getElementById('btn-add-task').onclick = () => toggleModal('modal-add', true);
+    document.getElementById('close-add').onclick = () => toggleModal('modal-add', false);
+
+    // כפתור שמירה
+    document.getElementById('btn-save').onclick = () => {
+        const input = document.getElementById('input-task');
+        if (input.value.trim()) {
+            const tasks = getTasks(state.viewDate);
+            tasks.push({ 
+                id: Math.random(), 
+                text: input.value, 
+                cat: document.getElementById('select-cat').value,
+                owner: document.getElementById('select-owner').value,
+                done: false 
+            });
+            saveTasks(state.viewDate, tasks);
+            input.value = '';
+            toggleModal('modal-add', false);
+        }
+    };
+
+    // חיצים בלוח השנה
+    document.getElementById('cal-prev-month').onclick = () => { state.calDate.setMonth(state.calDate.getMonth() - 1); renderCalendar(); };
+    document.getElementById('cal-next-month').onclick = () => { state.calDate.setMonth(state.calDate.getMonth() + 1); renderCalendar(); };
+    
+    // חיצים במסך הראשי
+    document.getElementById('prev-day').onclick = () => { 
+        state.viewDate.setDate(state.viewDate.getDate() - 1); 
+        render(); 
+    };
+    document.getElementById('next-day').onclick = () => { 
+        state.viewDate.setDate(state.viewDate.getDate() + 1); 
+        render(); 
+    };
+
+    document.getElementById('btn-today').onclick = () => {
+        state.viewDate = new Date(); state.calDate = new Date();
+        toggleModal('modal-calendar', false); render();
+    };
+
+    window.onclick = (e) => { if (e.target.classList.contains('modal')) toggleModal(e.target.id, false); };
+
+    // הפעלה ראשונית
+    render();
 });
