@@ -3,100 +3,111 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Homemaker Pro</title>
-    
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    
+    <meta name="theme-color" content="#fff0f3">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="ניהול בית">
-    
-    <meta name="theme-color" content="#fff0f3">
-    <meta name="mobile-web-app-capable" content="yes">
-
-    <link rel="apple-touch-icon" href="icon.png"> 
-
+    <title>ניהול הבית</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
     <div class="app-container">
+        
         <header>
-            <div class="status-bar-spacer"></div> <div class="header-top">
-                <div class="greeting">
-                    <h1 id="greeting-text">טוען...</h1>
-                    <span id="current-date">...</span>
+            <div class="header-top">
+                <div class="date-navigator">
+                    <h1 id="greeting">טוען...</h1>
+                    
+                    <div class="date-controls">
+                        <button class="btn-arrow" id="next-day">&#10095;</button> <div class="date-display" id="date-display">...</div>
+                        <button class="btn-arrow" id="prev-day">&#10094;</button> </div>
                 </div>
-                <button id="calendar-btn" class="icon-btn" aria-label="לוח שנה"><i class="far fa-calendar-alt"></i></button>
+
+                <button class="btn-icon" id="btn-calendar" aria-label="לוח שנה">
+                    <svg class="icon" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+                </button>
             </div>
-            
+
             <div class="progress-card">
-                <div class="progress-text">
+                <div class="progress-header">
                     <span>ההספק היומי</span>
-                    <strong id="progress-percentage">0%</strong>
+                    <span id="percent-text">0%</span>
                 </div>
-                <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" id="progress-bar"></div>
+                <div class="progress-bg">
+                    <div class="progress-fill" id="progress-bar"></div>
                 </div>
-                <p id="motivation-text">יום חדש!</p>
+                <div class="motivation" id="motivation">יום חדש, התחלה נקייה.</div>
             </div>
         </header>
 
         <main>
-            <div class="list-header">
-                <h3>משימות להיום</h3>
-                <button id="add-task-btn" class="add-btn"><i class="fas fa-plus"></i> הוספה</button>
+            <div class="section-title">
+                <h3>המשימות</h3>
+                <button class="btn-add" id="btn-add-task">
+                    <svg class="icon-sm" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+                    הוספה
+                </button>
             </div>
 
-            <div id="empty-state" class="empty-state" style="display: none;">
-                <div class="empty-icon"><i class="fas fa-check-circle"></i></div>
-                <p>הבית נקי ומסודר! איזה כיף.</p>
+            <div id="empty-state" class="empty-state" style="display:none">
+                <span class="empty-icon">✨</span>
+                <p>הבית מבריק! כל המשימות הושלמו.</p>
             </div>
 
-            <ul id="task-list" class="task-list">
-                </ul>
+            <ul class="task-list" id="task-list"></ul>
+            
+            <div class="legend">
+                <span style="color:var(--primary); font-weight:bold;">● חדוה</span> &nbsp;|&nbsp; 
+                <span style="color:var(--secondary); font-weight:bold;">● יונתן</span>
+            </div>
         </main>
+    </div>
 
-        <div id="calendar-modal" class="modal">
-            <div class="modal-content bottom-sheet">
-                <div class="modal-header">
-                    <h3>לוח חודשי</h3>
-                    <span class="close-btn">&times;</span>
-                </div>
-                <div class="calendar-controls">
-                    <button id="prev-month"><i class="fas fa-chevron-right"></i></button>
-                    <h4 id="calendar-month-year"></h4>
-                    <button id="next-month"><i class="fas fa-chevron-left"></i></button>
-                </div>
-                <div class="calendar-grid" id="calendar-grid"></div>
-                <button id="jump-today-btn" class="secondary-btn">חזרה להיום</button>
+    <div class="modal" id="modal-calendar">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>לוח שנה</h3>
+                <button class="btn-close" id="close-calendar">&times;</button>
             </div>
+            <div class="calendar-nav">
+                <button class="btn-nav" id="cal-next-month">&#10094;</button>
+                <strong id="cal-month-year" style="font-size: 1.1rem;"></strong>
+                <button class="btn-nav" id="cal-prev-month">&#10095;</button>
+            </div>
+            <div class="calendar-grid" id="calendar-grid"></div>
+            <button class="btn-primary" id="btn-today" style="margin-top:20px; background:transparent; color:var(--text); border:1px solid #ddd;">חזרה להיום</button>
         </div>
+    </div>
 
-        <div id="add-task-modal" class="modal">
-            <div class="modal-content bottom-sheet">
-                <div class="modal-header">
-                    <h3>משימה חדשה</h3>
-                    <span class="close-btn" id="close-add-modal">&times;</span>
-                </div>
-                <div class="input-group">
-                    <label>מה צריך לעשות?</label>
-                    <input type="text" id="new-task-input" placeholder="לדוגמא: לקפל כביסה...">
-                </div>
-                <div class="input-group">
-                    <label>קטגוריה</label>
-                    <select id="new-task-category">
-                        <option value="cleaning">🧹 ניקיון</option>
-                        <option value="food">🍳 בישול</option>
-                        <option value="kids">🧸 ילדים</option>
-                        <option value="selfcare">☕ זמן לעצמי</option>
-                        <option value="errands">📝 סידורים</option>
-                    </select>
-                </div>
-                <button id="save-task-btn" class="primary-btn">שמור משימה</button>
+    <div class="modal" id="modal-add">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>משימה חד פעמית</h3>
+                <button class="btn-close" id="close-add">&times;</button>
             </div>
+            <input type="text" id="input-task" placeholder="מה עוד צריך לעשות היום?" autocomplete="off">
+            
+            <div class="form-group">
+                <label>קטגוריה:</label>
+                <select id="select-cat">
+                    <option value="cleaning">🧹 ניקיון</option>
+                    <option value="food">🍳 בישול</option>
+                    <option value="kids">🧸 ילדים</option>
+                    <option value="selfcare">💅 זמן לעצמי</option>
+                    <option value="errands">📝 סידורים</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>למי המשימה?</label>
+                <select id="select-owner">
+                    <option value="general">🏠 כללי</option>
+                    <option value="chedva">👩 חדוה</option>
+                    <option value="yonatan">👨 יונתן</option>
+                </select>
+            </div>
+
+            <button class="btn-primary" id="btn-save">שמור משימה</button>
         </div>
     </div>
 
