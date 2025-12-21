@@ -1,14 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
     
-    // --- מפתחות הגדרות ---
-    // שינוי ל-V3 כדי למנוע התנגשויות קודמות
-    const STORAGE_PREFIX = 'home_app_v3_'; 
+    // --- גרסה חדשה (לאתחול נקי) ---
+    const STORAGE_PREFIX = 'home_app_v5_'; 
     
-    // ימים בשבוע (0=ראשון, ... 3=רביעי, 4=חמישי, 5=שישי)
+    // ימים בשבוע
     const WEDNESDAY = 3;
     const THURSDAY = 4;
     const FRIDAY = 5;
-    const BI_WEEKLY_DAY = 2; // יום שלישי נשאר למצעים (אם תרצו)
+    const BI_WEEKLY_DAY = 2; // יום שלישי (למצעים)
 
     const catLabels = { 
         'cleaning': 'ניקיון', 
@@ -18,17 +17,18 @@ document.addEventListener('DOMContentLoaded', () => {
         'errands': 'סידורים' 
     };
 
-    // --- הגדרת משימות אוטומטיות ---
+    // --- הגדרת המשימות האוטומטיות (כולל הפיצול והעדכונים) ---
     
-    // 1. משימות יומיות קבועות (כל יום)
-    // הערה: הסרתי את הכנת הבית לשטיפה מכאן כי היא עברה לשישי
+    // 1. משימות יומיות
     const dailyTasksTemplate = [
         // חדוה
         { text: 'שטיפת כלים', cat: 'cleaning', owner: 'chedva' },
         { text: 'סידור חפצים בבית', cat: 'cleaning', owner: 'chedva' },
-        { text: 'כביסה (הכנסה/תלייה/קיפול)', cat: 'cleaning', owner: 'chedva' },
+        { text: 'כביסה (הכנסה ותלייה)', cat: 'cleaning', owner: 'chedva' }, // עודכן
+        { text: 'קיפול כביסה', cat: 'cleaning', owner: 'chedva' },         // פוצל
         { text: 'סידור חדר הלל ישראל', cat: 'kids', owner: 'chedva' },
         { text: 'הכנת ארוחת ערב', cat: 'food', owner: 'chedva' },
+        
         // יונתן
         { text: 'החזרת כלים למקום', cat: 'cleaning', owner: 'yonatan' },
         { text: 'החזרת בגדים למקום', cat: 'cleaning', owner: 'yonatan' },
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const getKey = (date) => `${STORAGE_PREFIX}${date.getFullYear()}-${date.getMonth()+1}-${date.getDate()}`;
 
-    // --- Core Logic ---
+    // --- לוגיקה ליצירת משימות ליום ספציפי ---
     const getTasks = (date) => {
         const key = getKey(date);
         const saved = localStorage.getItem(key);
@@ -68,7 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
             try { return JSON.parse(saved); } catch(e) { console.error(e); return []; }
         }
 
-        // יצירה אוטומטית
+        // יצירה אוטומטית אם לא נשמר
         let generatedTasks = [];
 
         // 1. הוספת יומיות
@@ -105,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const saveTasks = (date, tasks) => {
         localStorage.setItem(getKey(date), JSON.stringify(tasks));
-        render();
+        render(); // מרענן רשימה
     };
 
     const isToday = (d) => {
@@ -113,7 +113,62 @@ document.addEventListener('DOMContentLoaded', () => {
         return d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
     };
 
-    // --- Render ---
+    // --- לוגיקת דשבורד (תחרות שבועית) ---
+    const calculateWeeklyScore = () => {
+        const now = new Date();
+        // מוצאים את יום ראשון של השבוע הנוכחי
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - now.getDay());
+
+        let scores = { chedva: { done: 0, total: 0 }, yonatan: { done: 0, total: 0 } };
+
+        // בודקים את 7 הימים של השבוע (מראשון עד שבת)
+        for (let i = 0; i < 7; i++) {
+            const d = new Date(startOfWeek);
+            d.setDate(startOfWeek.getDate() + i);
+            
+            // בודקים אם יש מידע שמור ליום הזה
+            const saved = localStorage.getItem(getKey(d));
+            if (saved) {
+                const tasks = JSON.parse(saved);
+                tasks.forEach(t => {
+                    // סופרים רק אם יש שיוך לבעלים
+                    if (t.owner && scores[t.owner]) {
+                        scores[t.owner].total++;
+                        if (t.done) scores[t.owner].done++;
+                    }
+                });
+            }
+        }
+
+        // חישוב אחוזים
+        const calcPct = (owner) => scores[owner].total ? Math.round((scores[owner].done / scores[owner].total) * 100) : 0;
+        
+        const pctChedva = calcPct('chedva');
+        const pctYonatan = calcPct('yonatan');
+
+        // עדכון המסך
+        document.getElementById('score-chedva').innerText = pctChedva + '%';
+        document.getElementById('details-chedva').innerText = `${scores.chedva.done} מתוך ${scores.chedva.total} משימות`;
+        
+        document.getElementById('score-yonatan').innerText = pctYonatan + '%';
+        document.getElementById('details-yonatan').innerText = `${scores.yonatan.done} מתוך ${scores.yonatan.total} משימות`;
+
+        const titleEl = document.getElementById('winner-title');
+        
+        // קביעת כותרת
+        if (scores.chedva.total === 0 && scores.yonatan.total === 0) {
+            titleEl.innerText = "שבוע חדש התחיל! 🏁";
+        } else if (pctChedva > pctYonatan) {
+            titleEl.innerText = "חדוה מובילה! 👑";
+        } else if (pctYonatan > pctChedva) {
+            titleEl.innerText = "יונתן מוביל! 🏆";
+        } else {
+            titleEl.innerText = "תיקו צמוד! 🔥";
+        }
+    };
+
+    // --- Render App (רשימת משימות) ---
     const render = () => {
         const tasks = getTasks(state.viewDate);
         
@@ -162,7 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 li.innerHTML = `
                     <div class="checkbox" style="${task.done ? '' : 'border-color:'+color+'; color:'+color}">
-                        ${task.done ? '<svg class="icon-sm" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>' : ''}
+                        ${task.done ? '✓' : ''}
                     </div>
                     <div class="task-content" style="margin-right:12px;">
                         <span class="task-text"><small style="color:${color}; font-weight:bold">● ${ownerLabel}</small> ${displayText}</span>
@@ -247,6 +302,20 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // --- אירועים וכפתורים ---
+    
+    // ניווט בין דשבורד לאפליקציה
+    document.getElementById('btn-enter-app').onclick = () => {
+        document.getElementById('dashboard-screen').style.display = 'none';
+        document.getElementById('app-screen').style.display = 'block';
+        render(); // טעינת המשימות
+    };
+
+    document.getElementById('btn-back-dashboard').onclick = () => {
+        document.getElementById('app-screen').style.display = 'none';
+        document.getElementById('dashboard-screen').style.display = 'flex';
+        calculateWeeklyScore(); // חישוב מחדש של הניקוד
+    };
+
     document.getElementById('btn-calendar').onclick = () => toggleModal('modal-calendar', true);
     document.getElementById('close-calendar').onclick = () => toggleModal('modal-calendar', false);
     document.getElementById('btn-add-task').onclick = () => toggleModal('modal-add', true);
@@ -291,6 +360,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.onclick = (e) => { if (e.target.classList.contains('modal')) toggleModal(e.target.id, false); };
 
-    // הפעלה ראשונית
-    render();
+    // הפעלה ראשונית: חישוב ניקוד לדשבורד
+    calculateWeeklyScore();
 });
