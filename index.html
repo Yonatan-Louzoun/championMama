@@ -6,27 +6,62 @@
     <meta name="theme-color" content="#fff0f3">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>ניהול הבית</title>
+    <title>ניהול הבית והתחרות</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-    <div class="app-container">
+    <div id="dashboard-screen" class="dashboard-screen">
+        <div class="dashboard-content">
+            <div class="dash-header">
+                <span class="week-badge">סיכום שבועי 🏆</span>
+                <h1 id="winner-title">טוען נתונים...</h1>
+                <p>מי נתן יותר עבודה השבוע?</p>
+            </div>
+
+            <div class="scores-container">
+                <div class="score-card chedva-card">
+                    <div class="avatar">👩</div>
+                    <h3>חדוה</h3>
+                    <div class="score-percent" id="score-chedva">0%</div>
+                    <div class="score-details" id="details-chedva">0 משימות</div>
+                </div>
+
+                <div class="score-card yonatan-card">
+                    <div class="avatar">👨</div>
+                    <h3>יונתן</h3>
+                    <div class="score-percent" id="score-yonatan">0%</div>
+                    <div class="score-details" id="details-yonatan">0 משימות</div>
+                </div>
+            </div>
+
+            <button id="btn-enter-app" class="btn-enter">
+                כניסה למשימות היום
+                <span style="float:left">➔</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="app-screen" class="app-container" style="display: none;">
         
         <header>
             <div class="header-top">
                 <div class="date-navigator">
-                    <h1 id="greeting">טוען...</h1>
+                    <button id="btn-back-dashboard" class="btn-small-icon">🏠</button>
                     
                     <div class="date-controls">
-                        <button class="btn-arrow" id="next-day">&#10095;</button> <div class="date-display" id="date-display">...</div>
-                        <button class="btn-arrow" id="prev-day">&#10094;</button> </div>
+                        <button class="btn-arrow" id="next-day">&#10095;</button>
+                        <div class="date-display" id="date-display">...</div>
+                        <button class="btn-arrow" id="prev-day">&#10094;</button>
+                    </div>
                 </div>
 
                 <button class="btn-icon" id="btn-calendar" aria-label="לוח שנה">
                     <svg class="icon" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
                 </button>
             </div>
+
+            <h2 id="greeting" style="margin: 0 0 10px 0; font-size: 1.2rem;">שלום!</h2>
 
             <div class="progress-card">
                 <div class="progress-header">
